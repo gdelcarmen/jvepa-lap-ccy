@@ -1,0 +1,1330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>V-JEPA 2 — Study Dashboard</title>
+<style>
+/* ── Tokens ── */
+:root{
+  --bg:#0d1117;--s1:#161b22;--s2:#21262d;--s3:#2d333b;
+  --border:#30363d;--border2:#444c56;
+  --accent:#58a6ff;--green:#3fb950;--warn:#f0883e;--danger:#f85149;--purple:#bc8cff;
+  --text:#e6edf3;--muted:#8b949e;--subtle:#484f58;
+  --r:8px;--mono:'Cascadia Code','Fira Code','SF Mono',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:14px;overflow:hidden}
+
+/* ── Shell ── */
+.shell{display:flex;flex-direction:column;height:100vh}
+
+/* ── Header ── */
+.hdr{
+  height:52px;min-height:52px;
+  display:flex;align-items:center;gap:12px;padding:0 20px;
+  background:var(--s1);border-bottom:1px solid var(--border);
+  flex-shrink:0;
+}
+.hdr-logo{font-size:16px;font-weight:800;letter-spacing:-.4px;white-space:nowrap}
+.hdr-logo em{color:var(--accent);font-style:normal}
+.pill{font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;white-space:nowrap}
+.pill-deadline{background:rgba(248,81,73,.15);color:var(--danger)}
+.pill-gpu{background:rgba(63,185,80,.12);color:var(--green)}
+.pill-gpu.hot{background:rgba(240,136,62,.12);color:var(--warn)}
+.hdr-spacer{flex:1}
+.ws-dot{width:7px;height:7px;border-radius:50%;background:var(--subtle);flex-shrink:0}
+.ws-dot.live{background:var(--green);box-shadow:0 0 0 3px rgba(63,185,80,.2);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.btn{display:inline-flex;align-items:center;gap:5px;padding:6px 14px;border-radius:var(--r);font-size:13px;font-weight:600;cursor:pointer;border:none;transition:opacity .15s,transform .1s;white-space:nowrap}
+.btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.btn-ghost{background:var(--s2);color:var(--text);border:1px solid var(--border)}
+.btn-ghost:hover{border-color:var(--border2)}
+.btn-primary{background:var(--accent);color:#000}
+.btn-green{background:var(--green);color:#000}
+.btn-danger{background:rgba(248,81,73,.15);color:var(--danger);border:1px solid rgba(248,81,73,.3)}
+.btn-warn{background:rgba(240,136,62,.12);color:var(--warn);border:1px solid rgba(240,136,62,.25)}
+.btn-sm{padding:4px 10px;font-size:12px}
+
+/* ── Body (sidebar + content) ── */
+.body{display:flex;flex:1;overflow:hidden}
+
+/* ── Left Sidebar ── */
+.sidebar{
+  width:248px;min-width:248px;
+  display:flex;flex-direction:column;
+  background:var(--s1);border-right:1px solid var(--border);
+  overflow-y:auto;overflow-x:hidden;
+}
+.sidebar-header{padding:14px 16px 8px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
+.step-item{
+  display:flex;align-items:flex-start;gap:10px;
+  padding:10px 14px;cursor:pointer;border-left:2px solid transparent;
+  transition:background .12s,border-color .12s;
+}
+.step-item:hover{background:rgba(88,166,255,.04)}
+.step-item.active{background:rgba(88,166,255,.07);border-left-color:var(--accent)}
+.step-item.done{border-left-color:var(--green)}
+.step-item.running{border-left-color:var(--warn);background:rgba(240,136,62,.04)}
+.step-item.error{border-left-color:var(--danger)}
+.step-num{
+  width:22px;height:22px;border-radius:50%;border:1px solid var(--border);
+  display:flex;align-items:center;justify-content:center;
+  font-size:10px;font-weight:700;color:var(--muted);flex-shrink:0;margin-top:1px;
+}
+.step-item.done .step-num{border-color:var(--green);color:var(--green);background:rgba(63,185,80,.1)}
+.step-item.running .step-num{border-color:var(--warn);color:var(--warn);background:rgba(240,136,62,.1)}
+.step-item.error .step-num{border-color:var(--danger);color:var(--danger)}
+.step-item.active .step-num{border-color:var(--accent);color:var(--accent);background:rgba(88,166,255,.1)}
+.step-body{flex:1;min-width:0}
+.step-name{font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.step-desc{font-size:11px;color:var(--muted);margin-top:3px;line-height:1.5}
+.tag{font-size:9px;font-weight:800;padding:2px 5px;border-radius:3px;letter-spacing:.04em;text-transform:uppercase}
+.tag-cpu{background:rgba(88,166,255,.12);color:var(--accent)}
+.tag-gpu{background:rgba(248,81,73,.15);color:var(--danger)}
+.tag-mech{background:rgba(188,140,255,.12);color:var(--purple)}
+.step-progress{height:2px;background:var(--s3);border-radius:2px;margin-top:6px;overflow:hidden;display:none}
+.step-item.running .step-progress{display:block}
+.step-progress-bar{height:100%;background:var(--warn);border-radius:2px;transition:width .3s;animation:indeterminate 2s infinite}
+@keyframes indeterminate{0%{width:0%;transform:translateX(0)}50%{width:40%}100%{width:100%}}
+.sidebar-divider{height:1px;background:var(--border);margin:6px 14px}
+
+/* ── Content area ── */
+.content-area{
+  flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0;
+}
+
+/* ── View pane ── */
+.view-pane{flex:1;overflow-y:auto;padding:24px 28px}
+.view-hidden{display:none}
+
+/* ── View header ── */
+.view-hdr{margin-bottom:20px}
+.view-title{font-size:20px;font-weight:800;letter-spacing:-.3px}
+.view-sub{font-size:13px;color:var(--muted);margin-top:4px;line-height:1.5}
+.view-actions{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;align-items:center}
+
+/* ── Cards ── */
+.card{background:var(--s1);border:1px solid var(--border);border-radius:var(--r);padding:16px 18px;margin-bottom:14px}
+.card-title{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:10px}
+.card-green{border-color:rgba(63,185,80,.3);background:rgba(63,185,80,.04)}
+.card-warn{border-color:rgba(240,136,62,.3);background:rgba(240,136,62,.04)}
+.card-info{border-color:rgba(88,166,255,.2);background:rgba(88,166,255,.04)}
+.note{font-size:12px;color:var(--muted);line-height:1.6;padding:10px 14px;background:var(--s2);border-radius:6px;border-left:3px solid var(--border2)}
+.note.warn{border-left-color:var(--warn);background:rgba(240,136,62,.06)}
+.note.info{border-left-color:var(--accent);background:rgba(88,166,255,.05)}
+.note.green{border-left-color:var(--green);background:rgba(63,185,80,.05)}
+
+/* ── Metrics grid ── */
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:18px}
+.metric{background:var(--s1);border:1px solid var(--border);border-radius:var(--r);padding:14px 16px}
+.metric-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:6px}
+.metric-value{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+.metric-sub{font-size:11px;color:var(--subtle);margin-top:3px}
+.mv-accent{color:var(--accent)}.mv-green{color:var(--green)}.mv-warn{color:var(--warn)}.mv-muted{color:var(--muted)}
+
+/* ── Table ── */
+.tbl-wrap{background:var(--s1);border:1px solid var(--border);border-radius:var(--r);overflow:auto;margin-bottom:16px}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:10px 14px;background:var(--s2);border-bottom:1px solid var(--border);white-space:nowrap}
+td{padding:10px 14px;border-bottom:1px solid var(--border);font-size:13px;vertical-align:top}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:rgba(255,255,255,.015)}
+.cell-green{color:var(--green);font-weight:600}
+.cell-warn{color:var(--warn)}
+.cell-muted{color:var(--muted)}
+.cell-mono{font-family:var(--mono);font-size:12px}
+
+/* ── Empty state ── */
+.empty{text-align:center;padding:48px 24px}
+.empty-icon{font-size:36px;margin-bottom:12px}
+.empty-title{font-size:16px;font-weight:700;margin-bottom:6px}
+.empty-desc{font-size:13px;color:var(--muted);line-height:1.6}
+
+/* ── Params drawer ── */
+.params-drawer{
+  width:270px;min-width:270px;
+  background:var(--s1);border-left:1px solid var(--border);
+  display:flex;flex-direction:column;overflow-y:auto;
+  transition:width .2s,min-width .2s;
+}
+.params-drawer.collapsed{width:0;min-width:0;overflow:hidden;border:none}
+.params-hdr{padding:14px 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);flex-shrink:0}
+.params-hdr-title{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.params-body{padding:14px 16px;overflow-y:auto;flex:1}
+.param-group{margin-bottom:18px}
+.param-group-title{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-bottom:10px;border-bottom:1px solid var(--border);padding-bottom:5px}
+.param-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px}
+.param-lbl{font-size:12px;color:var(--text);flex:1}
+.param-hint{font-size:10px;color:var(--subtle);margin-top:1px}
+.param-input{background:var(--bg);border:1px solid var(--border);border-radius:5px;color:var(--text);padding:5px 8px;font-size:12px;font-family:var(--mono);width:80px;text-align:right}
+.param-input:focus{outline:none;border-color:var(--accent)}
+
+/* ── Log pane ── */
+.log-pane{
+  height:220px;min-height:220px;max-height:220px;
+  display:flex;flex-direction:column;
+  border-top:1px solid var(--border);
+  background:var(--bg);flex-shrink:0;
+}
+.log-hdr{
+  display:flex;align-items:center;gap:8px;
+  padding:7px 16px;background:var(--s1);border-bottom:1px solid var(--border);
+  flex-shrink:0;
+}
+.log-hdr-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.log-body{flex:1;overflow-y:auto;padding:8px 16px;font-family:var(--mono);font-size:12px;line-height:1.65}
+.log-body::-webkit-scrollbar{width:5px}
+.log-body::-webkit-scrollbar-thumb{background:var(--subtle);border-radius:3px}
+.ll{color:var(--muted);white-space:pre-wrap;word-break:break-all}
+.ll.sys-start{color:var(--accent);font-weight:600}
+.ll.sys-ok{color:var(--green);font-weight:600}
+.ll.sys-err{color:var(--danger);font-weight:600}
+.ll.dim{color:var(--subtle)}
+
+/* ── GPU confirm modal ── */
+.overlay{display:none;position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.65);backdrop-filter:blur(4px);align-items:center;justify-content:center}
+.overlay.open{display:flex}
+.modal{background:var(--s1);border:1px solid var(--border);border-radius:12px;padding:28px;width:440px;max-width:95vw;box-shadow:0 8px 32px rgba(0,0,0,.5)}
+.modal-title{font-size:16px;font-weight:800;margin-bottom:8px}
+.modal-body{font-size:13px;color:var(--muted);line-height:1.65;margin-bottom:16px}
+.modal-params{background:var(--bg);border-radius:6px;padding:10px 14px;font-family:var(--mono);font-size:12px;color:var(--muted);line-height:1.8;margin-bottom:16px}
+.modal-footer{display:flex;gap:8px;justify-content:flex-end}
+
+/* ── Ask JARVIS ── */
+#jbubble{display:none;position:fixed;z-index:200;background:var(--s1);border:1px solid var(--accent);border-radius:20px;padding:5px 12px;font-size:12px;font-weight:700;color:var(--accent);cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.5);user-select:none}
+#jbubble:hover{background:rgba(88,166,255,.1)}
+#jmodal{display:none;position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.65);backdrop-filter:blur(4px);align-items:center;justify-content:center}
+#jmodal.open{display:flex}
+.jbox{background:var(--s1);border:1px solid var(--border);border-radius:12px;padding:24px;width:500px;max-width:95vw;box-shadow:0 8px 32px rgba(0,0,0,.5)}
+.jbox-title{font-size:15px;font-weight:800;margin-bottom:4px}
+.jbox-sub{font-size:12px;color:var(--muted);margin-bottom:16px}
+.jctx{font-size:12px;color:var(--muted);background:var(--bg);border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:5px;padding:8px 12px;margin-bottom:14px;font-style:italic;max-height:70px;overflow:hidden;display:none}
+.jtextarea{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:10px 12px;font-size:13px;resize:vertical;min-height:80px;font-family:inherit;margin-bottom:12px}
+.jtextarea:focus{outline:none;border-color:var(--accent)}
+.jfooter{display:flex;gap:8px;justify-content:flex-end;align-items:center}
+.jstatus{font-size:12px;flex:1}
+.jreply{margin-top:14px;background:rgba(88,166,255,.05);border:1px solid rgba(88,166,255,.2);border-radius:6px;padding:12px 14px;font-size:13px;line-height:1.65;white-space:pre-wrap;max-height:200px;overflow-y:auto;display:none}
+
+/* ── Scrollbars ── */
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--subtle);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--muted)}
+
+/* ── Arch sub-tabs ── */
+.arch-tab{border-radius:6px!important}
+.arch-tab.active{background:var(--s3)!important;border-color:var(--border2)!important;color:var(--text)!important}
+
+/* ── File tree ── */
+.ftree{font-family:var(--mono);font-size:12px}
+.ftree-dir{color:var(--accent);font-weight:700;cursor:default}
+.ftree-file{color:var(--muted)}
+.ftree-size{color:var(--subtle);margin-left:8px}
+.ftree-date{color:var(--subtle);margin-left:6px}
+.ftree-row{padding:2px 0;display:flex;align-items:baseline;gap:4px}
+.ftree-indent{padding-left:18px}
+
+/* ── Code block ── */
+.code-block{background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:12px 14px;font-family:var(--mono);font-size:12px;line-height:1.7;color:var(--muted);overflow-x:auto;white-space:pre;margin-bottom:14px}
+.code-block .kw{color:var(--accent)}
+.code-block .fn{color:var(--green)}
+.code-block .cm{color:var(--subtle)}
+.code-block .st{color:var(--warn)}
+
+/* ── Quicktest status bar ── */
+.qt-status{display:none;padding:10px 14px;border-radius:6px;font-size:13px;font-weight:600;margin-top:12px}
+.qt-status.pass{background:rgba(63,185,80,.1);border:1px solid rgba(63,185,80,.3);color:var(--green)}
+.qt-status.fail{background:rgba(248,81,73,.1);border:1px solid rgba(248,81,73,.3);color:var(--danger)}
+</style>
+</head>
+<body>
+<div class="shell">
+
+<!-- ══ HEADER ══ -->
+<header class="hdr">
+  <div class="hdr-logo">V-<em>JEPA 2</em> Dashboard</div>
+  <span class="pill pill-deadline" id="deadline">⏰ …</span>
+  <span class="pill pill-gpu" id="gpu-pill">GPU —</span>
+  <div class="ws-dot" id="wsdot" title="Backend connection"></div>
+  <div class="hdr-spacer"></div>
+  <button class="btn btn-ghost btn-sm" onclick="refreshStatus()">↻</button>
+  <button class="btn btn-ghost btn-sm" onclick="toggleParams()" title="Toggle parameters">⚙ Params</button>
+  <button class="btn btn-primary btn-sm" onclick="openJarvisManual()">✦ Ask JARVIS</button>
+</header>
+
+<!-- ══ BODY ══ -->
+<div class="body">
+
+  <!-- ── SIDEBAR ── -->
+  <nav class="sidebar">
+    <div class="sidebar-header">Pipeline</div>
+
+    <div class="step-item active" id="si-dryrun" onclick="go('dryrun')">
+      <div class="step-num" id="sn-dryrun">0</div>
+      <div class="step-body">
+        <div class="step-name">Dry Run <span class="tag tag-cpu">CPU</span></div>
+        <div class="step-desc">Validate all 80 videos load, annotations parse, clips extract. No GPU.</div>
+        <div class="step-progress"><div class="step-progress-bar"></div></div>
+      </div>
+    </div>
+
+    <div class="step-item" id="si-embed" onclick="go('embed')">
+      <div class="step-num" id="sn-embed">1</div>
+      <div class="step-body">
+        <div class="step-name">Build Embeddings <span class="tag tag-gpu">GPU</span></div>
+        <div class="step-desc">V-JEPA 2 ViT-L on all clips. Saves 1024-dim .npy files. ~1-2h.</div>
+        <div class="step-progress"><div class="step-progress-bar"></div></div>
+      </div>
+    </div>
+
+    <div class="sidebar-divider"></div>
+    <div class="sidebar-header" style="padding-top:8px">Probes</div>
+
+    <div class="step-item" id="si-aim1" onclick="go('aim1')">
+      <div class="step-num" id="sn-aim1">2</div>
+      <div class="step-body">
+        <div class="step-name">Aim 1 — Temporal Order <span class="tag tag-cpu">CPU</span></div>
+        <div class="step-desc">Which clip comes later? Linear probe on embedding difference.</div>
+        <div class="step-progress"><div class="step-progress-bar"></div></div>
+      </div>
+    </div>
+
+    <div class="step-item" id="si-aim2" onclick="go('aim2')">
+      <div class="step-num" id="sn-aim2">3</div>
+      <div class="step-body">
+        <div class="step-name">Aim 2 — Retrieval <span class="tag tag-cpu">CPU</span></div>
+        <div class="step-desc">Find the right future clip from a pool. Pure cosine similarity.</div>
+        <div class="step-progress"><div class="step-progress-bar"></div></div>
+      </div>
+    </div>
+
+    <div class="step-item" id="si-aim3" onclick="go('aim3')">
+      <div class="step-num" id="sn-aim3">4</div>
+      <div class="step-body">
+        <div class="step-name">Aim 3 — Plausibility <span class="tag tag-cpu">CPU</span></div>
+        <div class="step-desc">Real vs violated 3-clip sequences. Surgical constraints.</div>
+        <div class="step-progress"><div class="step-progress-bar"></div></div>
+      </div>
+    </div>
+
+    <div class="sidebar-divider"></div>
+
+    <div class="step-item" id="si-mechanics" onclick="go('mechanics')">
+      <div class="step-num" style="font-size:13px">⚙</div>
+      <div class="step-body">
+        <div class="step-name">Mechanics <span class="tag tag-mech">LIVE</span></div>
+        <div class="step-desc">Data flow, model internals, exact payloads.</div>
+      </div>
+    </div>
+
+    <div class="step-item" id="si-arch" onclick="go('arch')">
+      <div class="step-num" style="font-size:13px">📐</div>
+      <div class="step-body">
+        <div class="step-name">Architecture <span class="tag tag-mech">CODE</span></div>
+        <div class="step-desc">Every route, schema, pattern. JarvisOS module blueprint.</div>
+      </div>
+    </div>
+
+    <div class="step-item" id="si-files" onclick="go('files')">
+      <div class="step-num" style="font-size:13px">🗂</div>
+      <div class="step-body">
+        <div class="step-name">File Tree <span class="tag tag-mech">LIVE</span></div>
+        <div class="step-desc">Project structure, output files, sizes, timestamps.</div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ── CONTENT + LOG ── -->
+  <div class="content-area">
+    <div class="view-pane" id="views">
+
+      <!-- ─ DRY RUN ─ -->
+      <div id="v-dryrun">
+        <div class="view-hdr">
+          <div class="view-title">Dry Run — Validation</div>
+          <div class="view-sub">Checks all 80 videos, annotation format, and clip extraction logic. Takes ~7 minutes. Zero GPU. Run this first every session to confirm data paths are intact.</div>
+          <div class="view-actions">
+            <button class="btn btn-ghost" id="btn-dryrun" onclick="runDryRun()">▶ Run Dry Run</button>
+            <button class="btn btn-danger btn-sm" onclick="stop('dry_run')">■ Stop</button>
+          </div>
+        </div>
+        <div class="note info">Reads all parameters from the Params panel (clip length, stride, frames). Changes there take effect on the next run.</div>
+      </div>
+
+      <!-- ─ EMBEDDINGS ─ -->
+      <div id="v-embed" class="view-hidden">
+        <div class="view-hdr">
+          <div class="view-title">Build Embeddings</div>
+          <div class="view-sub">Downloads V-JEPA 2 ViT-L (~1.2 GB first run), extracts 5-second clips, runs frozen encoder, saves 1024-dim embeddings to disk. Full run: ~1-2h on RTX 3080 Ti.</div>
+        </div>
+
+        <div class="card card-green" style="margin-bottom:14px">
+          <div class="card-title">⚡ Step 1 — Quick GPU Smoke Test (Run First)</div>
+          <p style="font-size:13px;color:var(--muted);margin-bottom:12px;line-height:1.6">3 videos × 3 clips = 9 clips. ~3 minutes. Validates model loads, VRAM fits, embeddings save correctly. <strong style="color:var(--text)">Always run this before the full job.</strong></p>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+            <button class="btn btn-green" id="btn-qt" onclick="runQuickTest()">⚡ Quick Test (~3 min)</button>
+            <button class="btn btn-danger btn-sm" onclick="stop('quick_test')">■ Stop</button>
+          </div>
+          <div class="qt-status" id="qt-status"></div>
+        </div>
+
+        <div class="card card-warn">
+          <div class="card-title">🔴 Step 2 — Full GPU Run (All 80 Videos)</div>
+          <p style="font-size:13px;color:var(--muted);margin-bottom:12px;line-height:1.6">~1-2 hours. RTX 3080 Ti, 10-11 GB VRAM at batch_size=4. Only start after Quick Test passes.</p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <button class="btn btn-warn" id="btn-embed" onclick="confirmGPU()">🔴 Start Full GPU Run</button>
+            <button class="btn btn-danger btn-sm" onclick="stop('embed')">■ Stop</button>
+            <span id="embed-progress" style="font-size:12px;color:var(--muted);display:none;align-self:center"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ─ AIM 1 ─ -->
+      <div id="v-aim1" class="view-hidden">
+        <div class="view-hdr">
+          <div class="view-title">Aim 1 — Temporal Directionality</div>
+          <div class="view-sub">Given two clips from the same case, predict which comes later. Logistic regression probe on the embedding difference vector. Sweep across temporal gaps Δt = 1, 2, 5, 10, 20, 50 clips.</div>
+          <div class="view-actions">
+            <button class="btn btn-green" onclick="runProbe('aim1')">▶ Run Aim 1</button>
+            <button class="btn btn-danger btn-sm" onclick="stop('aim1')">■ Stop</button>
+          </div>
+        </div>
+        <div id="r-aim1"><div class="empty"><div class="empty-icon">📈</div><div class="empty-title">No results yet</div><div class="empty-desc">Needs embeddings. Run after Step 1 completes.</div></div></div>
+      </div>
+
+      <!-- ─ AIM 2 ─ -->
+      <div id="v-aim2" class="view-hidden">
+        <div class="view-hdr">
+          <div class="view-title">Aim 2 — Near-Future Retrieval</div>
+          <div class="view-sub">Given a query clip at time t, retrieve the correct clip at t+Δ from a pool of 20 candidates using only cosine similarity. No training. Truly zero-shot.</div>
+          <div class="view-actions">
+            <button class="btn btn-green" onclick="runProbe('aim2')">▶ Run Aim 2</button>
+            <button class="btn btn-danger btn-sm" onclick="stop('aim2')">■ Stop</button>
+          </div>
+        </div>
+        <div id="r-aim2"><div class="empty"><div class="empty-icon">🔍</div><div class="empty-title">No results yet</div><div class="empty-desc">Random baseline: Top-1 = 5.0% (1/20 pool)</div></div></div>
+      </div>
+
+      <!-- ─ AIM 3 ─ -->
+      <div id="v-aim3" class="view-hidden">
+        <div class="view-hdr">
+          <div class="view-title">Aim 3 — Procedural Plausibility</div>
+          <div class="view-sub">Classify 3-clip sequences as real vs violated (order-swapped or phase-spliced). Tests whether embeddings encode surgical procedural constraints.</div>
+          <div class="view-actions">
+            <button class="btn btn-green" onclick="runProbe('aim3')">▶ Run Aim 3</button>
+            <button class="btn btn-danger btn-sm" onclick="stop('aim3')">■ Stop</button>
+          </div>
+        </div>
+        <div id="r-aim3"><div class="empty"><div class="empty-icon">🧩</div><div class="empty-title">No results yet</div><div class="empty-desc">Random baseline: AUROC 0.50</div></div></div>
+      </div>
+
+      <!-- ─ MECHANICS ─ -->
+      <div id="v-mechanics" class="view-hidden">
+        <div class="view-hdr">
+          <div class="view-title">⚙ Mechanics</div>
+          <div class="view-sub">Every transformation, exact payload, model internals. No black boxes.</div>
+          <div class="view-actions">
+            <button class="btn btn-ghost btn-sm" onclick="loadMechanics()">↻ Refresh live state</button>
+          </div>
+        </div>
+
+        <div class="card card-info">
+          <div class="card-title">Data Pipeline — Frame to Embedding</div>
+          <div class="tbl-wrap" style="margin-bottom:0">
+            <table><thead><tr><th>#</th><th>Stage</th><th>Input</th><th>Operation</th><th>Output</th></tr></thead>
+            <tbody>
+              <tr><td>1</td><td>Video clip</td><td class="cell-mono">MP4, 25fps, 854×480</td><td>Sample 64 frames over 5-sec window (linspace)</td><td class="cell-mono">64 × (480,854,3) uint8</td></tr>
+              <tr><td>2</td><td>Color convert</td><td class="cell-mono">BGR (OpenCV default)</td><td>cv2.cvtColor BGR→RGB</td><td class="cell-mono">64 × (480,854,3) uint8 RGB</td></tr>
+              <tr><td>3</td><td>Permute</td><td class="cell-mono">(T,H,W,C)</td><td>torch.permute(0,3,1,2)</td><td class="cell-mono">(64,3,480,854) uint8</td></tr>
+              <tr><td>4</td><td>AutoVideoProcessor</td><td class="cell-mono">(T,C,480,854)</td><td>Resize→256px, normalize to [-1,1]</td><td class="cell-mono"><strong>(1,64,3,256,256) float32</strong></td></tr>
+              <tr><td>5</td><td>V-JEPA 2 encoder</td><td class="cell-mono">(B,64,3,256,256)</td><td>ViT-L forward pass — frozen, no grad</td><td class="cell-mono"><strong>(B,8192,1024)</strong> patch tokens</td></tr>
+              <tr><td>6</td><td>Global avg pool</td><td class="cell-mono">(B,8192,1024)</td><td>.mean(dim=1) over all 8192 tokens</td><td class="cell-mono"><strong>(B,1024) float32</strong></td></tr>
+              <tr><td>7</td><td>Save</td><td class="cell-mono">(N_clips,1024)</td><td>np.save(video{N}.npy)</td><td class="cell-mono">~4KB per clip on disk</td></tr>
+            </tbody></table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Why 8,192 Tokens?</div>
+          <div style="font-family:var(--mono);font-size:13px;line-height:2.2;color:var(--muted)">
+            64 input frames ÷ temporal stride 2 = <strong style="color:var(--text)">32 temporal positions</strong><br>
+            256px ÷ 16px patch = 16 patches/side → 16×16 = <strong style="color:var(--text)">256 spatial patches</strong><br>
+            32 × 256 = <strong style="color:var(--accent)">8,192 spatiotemporal tokens</strong><br>
+            Each token: <strong style="color:var(--text)">1,024-dim</strong> hidden state (ViT-L)<br>
+            After global avg pool → <strong style="color:var(--green)">1,024-dim clip embedding</strong>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Live State</div>
+          <div id="mech-live" style="font-family:var(--mono);font-size:12px;color:var(--muted);min-height:60px">Click ↻ Refresh to load...</div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Ask JARVIS — Full Payload Inspector</div>
+          <p style="font-size:12px;color:var(--muted);margin-bottom:10px">Send a question and see the exact JSON request/response flowing through the gateway.</p>
+          <textarea class="jtextarea" id="mech-q" placeholder="Ask anything about the study..." style="min-height:54px;margin-bottom:8px"></textarea>
+          <input class="param-input" id="mech-ctx" placeholder="Optional selected context" style="width:100%;text-align:left;margin-bottom:10px">
+          <button class="btn btn-primary btn-sm" onclick="mechDebug()">Send + Show Full Payload</button>
+          <div id="mech-out" style="margin-top:14px;display:none">
+            <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:6px">→ Request sent to gateway</div>
+            <pre id="mech-req-json" style="background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:12px;font-size:11px;overflow-x:auto;white-space:pre-wrap;color:var(--muted);max-height:200px;overflow-y:auto"></pre>
+            <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--green);margin:10px 0 6px">← Response from gateway</div>
+            <pre id="mech-resp-json" style="background:var(--bg);border:1px solid rgba(63,185,80,.2);border-radius:6px;padding:12px;font-size:11px;overflow-x:auto;white-space:pre-wrap;color:var(--green);max-height:200px;overflow-y:auto"></pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- ─ ARCHITECTURE ─ -->
+      <div id="v-arch" class="view-hidden">
+        <div class="view-hdr">
+          <div class="view-title">📐 Architecture</div>
+          <div class="view-sub">Every route, schema, WebSocket message, and design pattern — fetched live from the server. This is the JarvisOS Module Blueprint that every future project will copy.</div>
+          <div class="view-actions">
+            <button class="btn btn-ghost btn-sm" onclick="loadArch()">↻ Reload from server</button>
+          </div>
+        </div>
+
+        <!-- ── Sub-tabs ── -->
+        <div id="arch-tabs" style="display:flex;gap:2px;margin-bottom:18px;background:var(--s2);padding:4px;border-radius:8px;width:fit-content">
+          <button class="btn btn-ghost btn-sm arch-tab active" data-tab="routes" onclick="archTab('routes')">API Routes</button>
+          <button class="btn btn-ghost btn-sm arch-tab" data-tab="ws" onclick="archTab('ws')">WebSocket</button>
+          <button class="btn btn-ghost btn-sm arch-tab" data-tab="schemas" onclick="archTab('schemas')">Data Schemas</button>
+          <button class="btn btn-ghost btn-sm arch-tab" data-tab="patterns" onclick="archTab('patterns')">JarvisOS Pattern</button>
+          <button class="btn btn-ghost btn-sm arch-tab" data-tab="raw" onclick="archTab('raw')">Raw JSON</button>
+        </div>
+
+        <!-- Routes tab -->
+        <div id="arch-routes">
+          <div class="card card-info" style="margin-bottom:14px">
+            <div class="card-title">How this server is structured</div>
+            <p style="font-size:13px;color:var(--muted);line-height:1.7">
+              <strong style="color:var(--text)">server.py</strong> is a FastAPI app. Every route is documented with a docstring.
+              The <code style="background:var(--s3);padding:1px 5px;border-radius:3px;font-size:11px">/api/architecture</code> endpoint returns this entire page live — it introspects
+              FastAPI's own route list. That's how JarvisOS will discover and display any module automatically.
+            </p>
+          </div>
+          <div id="arch-routes-table"><div class="empty"><div class="empty-icon">📡</div><div class="empty-title">Loading routes...</div></div></div>
+        </div>
+
+        <!-- WS tab -->
+        <div id="arch-ws" style="display:none">
+          <div class="card card-info" style="margin-bottom:14px">
+            <div class="card-title">WebSocket Pattern — why this design</div>
+            <p style="font-size:13px;color:var(--muted);line-height:1.7">
+              The server holds a <strong style="color:var(--text)">ConnectionManager</strong> list of connected UI tabs.
+              When a subprocess runs, its stdout is read line-by-line and broadcast to <em>all</em> connected tabs via <code style="background:var(--s3);padding:1px 5px;border-radius:3px;font-size:11px">ws.send_json()</code>.
+              You can open the dashboard on your phone and your laptop simultaneously — both see the same live log.
+              The client only sends keep-alive pings; all meaningful data flows server → client.
+            </p>
+          </div>
+          <div id="arch-ws-table"><div class="empty"><div class="empty-icon">🔌</div><div class="empty-title">Loading...</div></div></div>
+        </div>
+
+        <!-- Schemas tab -->
+        <div id="arch-schemas" style="display:none">
+          <div class="note info" style="margin-bottom:14px">Every file this pipeline produces is listed here with its exact shape and field definitions.</div>
+          <div id="arch-schemas-body"><div class="empty"><div class="empty-icon">📄</div><div class="empty-title">Loading...</div></div></div>
+        </div>
+
+        <!-- Patterns tab -->
+        <div id="arch-patterns" style="display:none">
+          <div class="card card-info" style="margin-bottom:14px">
+            <div class="card-title">JarvisOS Module v1 — the copy-paste template</div>
+            <p style="font-size:13px;color:var(--muted);line-height:1.7">
+              Every JarvisOS project module is a copy of this pattern.
+              <strong style="color:var(--text)">server.py</strong> = the backend (FastAPI + WebSocket + process runner).
+              <strong style="color:var(--text)">index.html</strong> = the frontend (sidebar nav + views + log pane + params drawer).
+              Adding a new step = 3 lines in server.py + 2 HTML blocks in index.html.
+            </p>
+          </div>
+          <div id="arch-patterns-body"><div class="empty"><div class="empty-icon">🏗</div><div class="empty-title">Loading...</div></div></div>
+        </div>
+
+        <!-- Raw tab -->
+        <div id="arch-raw" style="display:none">
+          <div class="note" style="margin-bottom:14px">Full JSON response from <code>/api/architecture</code> — exactly what JarvisOS will consume to auto-build the sidebar and documentation for this module.</div>
+          <pre id="arch-raw-json" style="background:var(--s1);border:1px solid var(--border);border-radius:8px;padding:16px;font-size:11px;font-family:var(--mono);overflow:auto;max-height:600px;color:var(--muted);white-space:pre-wrap"></pre>
+        </div>
+      </div>
+
+      <!-- ─ FILE TREE ─ -->
+      <div id="v-files" class="view-hidden">
+        <div class="view-hdr">
+          <div class="view-title">🗂 File Tree</div>
+          <div class="view-sub">Live project structure — what's been created, sizes, last modified. Everything this pipeline reads from or writes to.</div>
+          <div class="view-actions">
+            <button class="btn btn-ghost btn-sm" onclick="loadFiles()">↻ Refresh</button>
+          </div>
+        </div>
+        <div id="files-body">
+          <div class="empty"><div class="empty-icon">🗂</div><div class="empty-title">Click ↻ Refresh to load</div></div>
+        </div>
+      </div>
+
+    </div><!-- /views -->
+
+    <!-- ── LOG PANE ── -->
+    <div class="log-pane" id="log-pane">
+      <div class="log-hdr">
+        <span class="log-hdr-title">Log Output</span>
+        <div style="display:flex;gap:6px;margin-left:auto">
+          <button class="btn btn-ghost btn-sm" onclick="clearLog()">Clear</button>
+          <button class="btn btn-ghost btn-sm" id="as-btn" onclick="toggleAS()">↓ Auto</button>
+          <button class="btn btn-ghost btn-sm" onclick="toggleLog()" id="log-toggle">▼ Hide</button>
+        </div>
+      </div>
+      <div class="log-body" id="log-body">
+        <div class="ll sys-start">Dashboard ready. Connecting to backend...</div>
+      </div>
+    </div>
+  </div><!-- /content-area -->
+
+  <!-- ── PARAMS DRAWER ── -->
+  <div class="params-drawer collapsed" id="params-drawer">
+    <div class="params-hdr">
+      <span class="params-hdr-title">Parameters</span>
+      <button class="btn btn-ghost btn-sm" onclick="toggleParams()">✕</button>
+    </div>
+    <div class="params-body">
+
+      <div class="param-group">
+        <div class="param-group-title">Clip Extraction</div>
+        <div class="param-row">
+          <div><div class="param-lbl">Clip length (sec)</div><div class="param-hint">Duration per clip</div></div>
+          <input class="param-input" id="p-clip" type="number" value="5" min="2" max="30">
+        </div>
+        <div class="param-row">
+          <div><div class="param-lbl">Stride (sec)</div><div class="param-hint">Spacing between clips</div></div>
+          <input class="param-input" id="p-stride" type="number" value="2" min="1" max="30">
+        </div>
+        <div class="param-row">
+          <div><div class="param-lbl">Frames per clip</div><div class="param-hint">Model expects 64</div></div>
+          <input class="param-input" id="p-frames" type="number" value="64" min="16" max="64" step="8">
+        </div>
+        <div class="param-row">
+          <div><div class="param-lbl">Batch size (GPU)</div><div class="param-hint">Reduce to 2 if OOM</div></div>
+          <input class="param-input" id="p-batch" type="number" value="4" min="1" max="16">
+        </div>
+      </div>
+
+      <div class="param-group">
+        <div class="param-group-title">Aim 1 — Temporal Order</div>
+        <div class="param-row">
+          <div><div class="param-lbl">Δt values</div><div class="param-hint">Comma-separated</div></div>
+          <input class="param-input" id="p-delta" type="text" value="1,2,5,10,20,50" style="width:110px">
+        </div>
+        <div class="param-row">
+          <div><div class="param-lbl">N pairs</div></div>
+          <input class="param-input" id="p-pairs" type="number" value="30000" min="1000" step="1000">
+        </div>
+      </div>
+
+      <div class="param-group">
+        <div class="param-group-title">Aim 2 — Retrieval</div>
+        <div class="param-row">
+          <div><div class="param-lbl">Δt values</div></div>
+          <input class="param-input" id="p-deltas2" type="text" value="1,2,5,10,20" style="width:110px">
+        </div>
+        <div class="param-row">
+          <div><div class="param-lbl">Pool size</div><div class="param-hint">1 correct + N-1 noise</div></div>
+          <input class="param-input" id="p-pool" type="number" value="20" min="5" max="100" step="5">
+        </div>
+        <div class="param-row">
+          <div><div class="param-lbl">N queries</div></div>
+          <input class="param-input" id="p-queries" type="number" value="5000" min="500" step="500">
+        </div>
+      </div>
+
+      <div class="param-group">
+        <div class="param-group-title">Aim 3 — Plausibility</div>
+        <div class="param-row">
+          <div><div class="param-lbl">N per class</div></div>
+          <input class="param-input" id="p-npc" type="number" value="2000" min="500" step="500">
+        </div>
+      </div>
+
+      <button class="btn btn-ghost btn-sm" style="width:100%" onclick="saveParams()">💾 Save</button>
+    </div>
+  </div>
+
+</div><!-- /body -->
+</div><!-- /shell -->
+
+<!-- ── GPU CONFIRM ── -->
+<div class="overlay" id="gpu-modal">
+  <div class="modal">
+    <div class="modal-title" style="color:var(--warn)">🔴 Start Full GPU Run?</div>
+    <div class="modal-body">This will use the RTX 3080 Ti for 1-2 hours to embed all 80 Cholec80 videos. VRAM usage ~10-11 GB at batch_size=4.</div>
+    <div class="modal-params" id="gpu-params-text"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeGPU()">Cancel</button>
+      <button class="btn btn-warn" onclick="startGPU()">Yes, Start GPU Run</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── ASK JARVIS ── -->
+<div id="jbubble" onclick="openJarvisFromSel()">✦ Ask JARVIS</div>
+<div id="jmodal">
+  <div class="jbox">
+    <div class="jbox-title">✦ Ask JARVIS</div>
+    <div class="jbox-sub">Question + selected context → gateway → response here + #jarvis-main</div>
+    <div id="jctx" class="jctx"></div>
+    <textarea class="jtextarea" id="jinput" placeholder="Ask a question or request a change..."></textarea>
+    <div class="jfooter">
+      <div class="jstatus" id="jstatus"></div>
+      <button class="btn btn-ghost btn-sm" onclick="closeJ()">Cancel</button>
+      <button class="btn btn-primary btn-sm" id="jsend" onclick="sendJ()">Send →</button>
+    </div>
+    <div class="jreply" id="jreply"></div>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════════════════════════════════════════
+// MODULE: State
+// Single source of truth for UI state. Nothing hidden in DOM attributes.
+// ════════════════════════════════════════════════════════════════════════════
+let ws, autoScroll=true, selText='', activeView='dryrun', paramsOpen=false, logVisible=true;
+
+// ════════════════════════════════════════════════════════════════════════════
+// MODULE: WebSocket
+// Connects to ws://localhost:8765/ws/logs. Auto-reconnects on disconnect.
+// Server sends JSON: {type, step, line/exit_code, ts}
+// See Architecture > WebSocket tab for full message protocol.
+// ════════════════════════════════════════════════════════════════════════════
+function connectWS(){
+  ws=new WebSocket(`ws://${location.host}/ws/logs`);
+  ws.onopen=()=>{
+    document.getElementById('wsdot').classList.add('live');
+    log('✓ Connected to backend','sys-ok');
+    refreshStatus();
+  };
+  ws.onclose=()=>{
+    document.getElementById('wsdot').classList.remove('live');
+    setTimeout(connectWS,2000);
+  };
+  ws.onmessage=(e)=>handleMsg(JSON.parse(e.data));
+}
+
+function handleMsg(m){
+  if(m.type==='log'){
+    const dim=m.line&&(m.line.includes('%|')||m.line.includes('it/s'));
+    log(m.line, dim?'dim':'');
+    if(m.step==='embed'||m.step==='quick_test'){
+      const match=m.line.match(/video(\d+)/i);
+      if(match){
+        const n=parseInt(match[1]);
+        document.getElementById('embed-progress').textContent=`${n}/80 videos`;
+        document.getElementById('embed-progress').style.display='inline';
+      }
+    }
+  } else if(m.type==='step_start'){
+    setStep(m.step,'running');
+    log(`▶ ${m.step} started`,'sys-start');
+  } else if(m.type==='step_done'){
+    const ok=m.exit_code===0;
+    setStep(m.step, ok?'done':'error');
+    log(ok?`✓ ${m.step} done`:`✗ ${m.step} failed (exit ${m.exit_code})`, ok?'sys-ok':'sys-err');
+    if(m.step==='quick_test'){
+      const el=document.getElementById('qt-status');
+      el.style.display='block';
+      el.className='qt-status '+(ok?'pass':'fail');
+      el.textContent=ok?'✅ PASSED — safe to start full GPU run':'❌ FAILED — check log above before proceeding';
+    }
+    if(ok) loadResults(m.step);
+    refreshStatus();
+  }
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// MODULE: Log Pane
+// Appends lines to #log-body. auto-scrolls unless user disables it.
+// ════════════════════════════════════════════════════════════════════════════
+function log(text,cls=''){
+  const b=document.getElementById('log-body');
+  const d=document.createElement('div');
+  d.className='ll '+cls;
+  d.textContent=text;
+  b.appendChild(d);
+  if(autoScroll) b.scrollTop=b.scrollHeight;
+}
+function clearLog(){document.getElementById('log-body').innerHTML=''}
+function toggleAS(){
+  autoScroll=!autoScroll;
+  document.getElementById('as-btn').textContent=autoScroll?'↓ Auto':'↓ Manual';
+}
+function toggleLog(){
+  logVisible=!logVisible;
+  const lp=document.getElementById('log-pane');
+  lp.style.display=logVisible?'':'none';
+  document.getElementById('log-toggle').textContent=logVisible?'▼ Hide':'▲ Log';
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// MODULE: Navigation
+// go(id) is the universal navigation function. It:
+//   1. Marks the sidebar item active
+//   2. Shows the correct view div, hides others
+//   3. Triggers any data-load needed for that view
+// To add a new view: add si-{id} in sidebar + v-{id} in #views + go() call.
+// ════════════════════════════════════════════════════════════════════════════
+function go(id){
+  document.querySelectorAll('.step-item').forEach(el=>el.classList.remove('active'));
+  document.getElementById('si-'+id)?.classList.add('active');
+  document.querySelectorAll('#views > div').forEach(el=>el.classList.add('view-hidden'));
+  const v=document.getElementById('v-'+id);
+  if(v) v.classList.remove('view-hidden');
+  activeView=id;
+  // Auto-load views that need a fetch on first open
+  if(id==='mechanics') loadMechanics();
+  if(id==='arch') { archTab('routes'); loadArch(); }
+  if(id==='files') loadFiles();
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// MODULE: Step State
+// Maps server step IDs → sidebar item IDs and applies CSS state classes.
+// stepMap handles the case where server uses different names than sidebar IDs
+// (e.g. "quick_test" and "embed" both map to the "embed" sidebar item).
+// ════════════════════════════════════════════════════════════════════════════
+const stepMap={'dry_run':'dryrun','embed':'embed','quick_test':'embed','aim1':'aim1','aim2':'aim2','aim3':'aim3'};
+function setStep(stepId,state){
+  const id=stepMap[stepId]||stepId;
+  const el=document.getElementById('si-'+id);
+  if(!el) return;
+  el.classList.remove('done','running','error');
+  if(state!=='idle') el.classList.add(state);
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// MODULE: Status / Health
+// Polls GET /api/status every 15 seconds. Updates GPU pill, step states,
+// loads results if files exist. Also called on WebSocket step_done events.
+// ════════════════════════════════════════════════════════════════════════════
+async function refreshStatus(){
+  const r=await fetch('/api/status').catch(()=>null);
+  if(!r) return;
+  const s=await r.json();
+  if(s.gpu){
+    const used=s.gpu.used_mb, total=s.gpu.total_mb, util=s.gpu.utilization;
+    const pct=Math.round(used/total*100);
+    const pill=document.getElementById('gpu-pill');
+    pill.textContent=`GPU ${util}% | ${used}/${total}MB`;
+    pill.className='pill pill-gpu'+(pct>80?' hot':'');
+  }
+  if(s.files?.study_embeddings){setStep('embed','done');setStep('dryrun','done')}
+  if(s.files?.aim1_results) setStep('aim1','done');
+  if(s.files?.aim2_results) setStep('aim2','done');
+  if(s.files?.aim3_results) setStep('aim3','done');
+  for(const step of (s.running||[])) setStep(step,'running');
+  if(s.files?.aim1_results) loadResults('aim1');
+  if(s.files?.aim2_results) loadResults('aim2');
+  if(s.files?.aim3_results) loadResults('aim3');
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// MODULE: Parameters
+// Reads all input values from the Params drawer. These are passed as JSON
+// to every POST /api/run/* endpoint. Saved to localStorage on "Save".
+// All run scripts read these same keys — no hardcoded values in the backend.
+// ════════════════════════════════════════════════════════════════════════════
+function getP(){
+  return{
+    clip_sec:+document.getElementById('p-clip').value,
+    clip_stride_sec:+document.getElementById('p-stride').value,
+    n_frames:+document.getElementById('p-frames').value,
+    batch_size:+document.getElementById('p-batch').value,
+    delta_bins:document.getElementById('p-delta').value.split(',').map(Number),
+    n_pairs:+document.getElementById('p-pairs').value,
+    deltas:document.getElementById('p-deltas2').value.split(',').map(Number),
+    pool_size:+document.getElementById('p-pool').value,
+    n_queries:+document.getElementById('p-queries').value,
+    n_per_class:+document.getElementById('p-npc').value,
+  };
+}
+function saveParams(){
+  localStorage.setItem('vjepa2p',JSON.stringify(getP()));
+  log('✓ Parameters saved','sys-ok');
+}
+function toggleParams(){
+  paramsOpen=!paramsOpen;
+  document.getElementById('params-drawer').classList.toggle('collapsed',!paramsOpen);
+}
+// Load saved
+const sp=localStorage.getItem('vjepa2p');
+if(sp){try{const p=JSON.parse(sp);if(p.clip_sec)document.getElementById('p-clip').value=p.clip_sec;if(p.clip_stride_sec)document.getElementById('p-stride').value=p.clip_stride_sec;if(p.n_frames)document.getElementById('p-frames').value=p.n_frames;if(p.batch_size)document.getElementById('p-batch').value=p.batch_size;if(p.delta_bins)document.getElementById('p-delta').value=p.delta_bins.join(',');if(p.n_pairs)document.getElementById('p-pairs').value=p.n_pairs;if(p.pool_size)document.getElementById('p-pool').value=p.pool_size;if(p.n_queries)document.getElementById('p-queries').value=p.n_queries;if(p.n_per_class)document.getElementById('p-npc').value=p.n_per_class;}catch(e){}}
+
+// ════════════════════════════════════════════════════════════════════════════
+// MODULE: Run Functions
+// Each function POSTs to /api/run/<step> with current params.
+// The server calls stream_process() which is non-blocking — returns immediately.
+// The actual execution progress comes back via WebSocket log messages.
+// Flow: click button → POST → server spawns process → WS streams output → step_done event
+// ════════════════════════════════════════════════════════════════════════════
+async function runDryRun(){
+  document.getElementById('btn-dryrun').disabled=true;
+  setStep('dry_run','running');
+  await fetch('/api/run/dry-run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...getP(),max_clips_per_video:3})});
+  setTimeout(()=>document.getElementById('btn-dryrun').disabled=false,3000);
+}
+
+async function runQuickTest(){
+  const btn=document.getElementById('btn-qt');
+  btn.disabled=true;
+  setStep('quick_test','running');
+  document.getElementById('qt-status').style.display='none';
+  const p=getP();
+  await fetch('/api/run/quick-test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});
+  setTimeout(()=>btn.disabled=false,5000);
+}
+
+function confirmGPU(){
+  const p=getP();
+  document.getElementById('gpu-params-text').textContent=`clip=${p.clip_sec}s  stride=${p.clip_stride_sec}s  frames=${p.n_frames}\nbatch=${p.batch_size}  device=cuda (RTX 3080 Ti)\noutput=/mnt/g/Research/cholec80_study/`;
+  document.getElementById('gpu-modal').classList.add('open');
+}
+function closeGPU(){document.getElementById('gpu-modal').classList.remove('open')}
+async function startGPU(){
+  closeGPU();
+  setStep('embed','running');
+  await fetch('/api/run/embed',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...getP(),confirmed:true})});
+}
+
+async function stop(id){await fetch('/api/stop/'+id,{method:'POST'})}
+
+async function runProbe(aim){
+  const p=getP();
+  setStep(aim,'running');
+  const body=aim==='aim1'?{delta_bins:p.delta_bins,n_pairs:p.n_pairs}:aim==='aim2'?{deltas:p.deltas,pool_size:p.pool_size,n_queries:p.n_queries}:{n_per_class:p.n_per_class};
+  await fetch(`/api/run/probe/${aim}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// MODULE: Results
+// Fetches GET /api/results/{aim} and renders tables with color-coded cells.
+// Called after step_done (if exit_code=0) and on status refresh (if file exists).
+// Each aim has its own renderer: renderResults(aim, data).
+// ════════════════════════════════════════════════════════════════════════════
+async function loadResults(step){
+  const aim=step;
+  if(!['aim1','aim2','aim3'].includes(aim)) return;
+  const r=await fetch('/api/results/'+aim).catch(()=>null);
+  if(!r||!r.ok) return;
+  const data=await r.json();
+  if(!data||!Object.keys(data).length) return;
+  renderResults(aim,data);
+}
+function pct(v){return(v*100).toFixed(1)+'%'}
+function cc(v,base=0.5){return v>base+.1?'cell-green':v<base+.02?'cell-warn':''}
+
+function renderResults(aim,data){
+  if(aim==='aim1'){
+    const deltas=Object.keys(data).filter(k=>!isNaN(k)).sort((a,b)=>+a-+b);
+    if(!deltas.length) return;
+    const best=deltas.reduce((b,d)=>data[d].auroc>(data[b]?.auroc||0)?d:b,deltas[0]);
+    let h=`<div class="metrics">
+      <div class="metric"><div class="metric-label">Best AUROC</div><div class="metric-value mv-green">${pct(data[best].auroc)}</div><div class="metric-sub">at Δt=${best} | random=50%</div></div>
+      <div class="metric"><div class="metric-label">Best Accuracy</div><div class="metric-value mv-accent">${pct(data[best].accuracy)}</div><div class="metric-sub">at Δt=${best}</div></div>
+    </div><div class="tbl-wrap"><table><thead><tr><th>Δt (clips)</th><th>Accuracy</th><th>AUROC</th><th>N pairs</th></tr></thead><tbody>`;
+    for(const d of deltas) h+=`<tr><td><strong>${d}</strong></td><td class="${cc(data[d].accuracy)}">${pct(data[d].accuracy)}</td><td class="${cc(data[d].auroc)}">${pct(data[d].auroc)}</td><td class="cell-muted">${(data[d].n_pairs||0).toLocaleString()}</td></tr>`;
+    h+=`</tbody></table></div>`;
+    document.getElementById('r-aim1').innerHTML=h;
+  } else if(aim==='aim2'){
+    const deltas=Object.keys(data).filter(k=>!isNaN(k)).sort((a,b)=>+a-+b);
+    if(!deltas.length) return;
+    const rnd=data[deltas[0]].random_top1||.05;
+    const best=deltas.reduce((b,d)=>data[d].top1>(data[b]?.top1||0)?d:b,deltas[0]);
+    let h=`<div class="metrics">
+      <div class="metric"><div class="metric-label">Best Top-1</div><div class="metric-value mv-green">${pct(data[best].top1)}</div><div class="metric-sub">random=${pct(rnd)}</div></div>
+      <div class="metric"><div class="metric-label">Best MRR</div><div class="metric-value mv-accent">${data[best].mrr?.toFixed(3)}</div><div class="metric-sub">at Δt=${best}</div></div>
+      <div class="metric"><div class="metric-label">Pool Size</div><div class="metric-value mv-muted">${data[deltas[0]].pool_size||20}</div><div class="metric-sub">candidates per query</div></div>
+    </div><div class="tbl-wrap"><table><thead><tr><th>Δt</th><th>Top-1</th><th>Top-5</th><th>MRR</th><th>nDCG@10</th></tr></thead><tbody>`;
+    for(const d of deltas) h+=`<tr><td><strong>${d}</strong></td><td class="${cc(data[d].top1,rnd)}">${pct(data[d].top1)}</td><td>${pct(data[d].top5||0)}</td><td>${data[d].mrr?.toFixed(3)}</td><td>${data[d].ndcg10?.toFixed(3)}</td></tr>`;
+    h+=`</tbody></table></div>`;
+    document.getElementById('r-aim2').innerHTML=h;
+  } else {
+    const models=Object.keys(data).filter(k=>!k.startsWith('breakdown_')&&!k.includes('baseline')&&data[k]?.auroc);
+    if(!models.length) return;
+    const best=Math.max(...models.map(m=>data[m].auroc));
+    let h=`<div class="metrics">
+      <div class="metric"><div class="metric-label">Best AUROC</div><div class="metric-value mv-green">${pct(best)}</div><div class="metric-sub">random=50%</div></div>
+      <div class="metric"><div class="metric-label">Best AUPRC</div><div class="metric-value mv-accent">${pct(Math.max(...models.map(m=>data[m].auprc||0)))}</div></div>
+    </div><div class="tbl-wrap"><table><thead><tr><th>Classifier</th><th>Accuracy</th><th>AUROC</th><th>AUPRC</th></tr></thead><tbody>`;
+    for(const m of models) h+=`<tr><td>${m}</td><td class="${cc(data[m].accuracy)}">${pct(data[m].accuracy)}</td><td class="${cc(data[m].auroc)}">${pct(data[m].auroc)}</td><td class="${cc(data[m].auprc)}">${pct(data[m].auprc)}</td></tr>`;
+    h+=`</tbody></table></div>`;
+    document.getElementById('r-aim3').innerHTML=h;
+  }
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// MODULE: Mechanics
+// Live runtime inspection — running PIDs, embedding stats, pipeline config.
+// Endpoint: GET /api/mechanics
+// ════════════════════════════════════════════════════════════════════════════
+async function loadMechanics(){
+  const el=document.getElementById('mech-live');
+  el.textContent='Loading...';
+  const r=await fetch('/api/mechanics').catch(()=>null);
+  if(!r){el.textContent='Server not reachable';return}
+  const d=await r.json();
+  const running=Object.entries(d.running_steps||{});
+  let txt='';
+  if(running.length){
+    txt+='RUNNING:\n';
+    for(const[step,info] of running){
+      txt+=`  ${step}  PID=${info.pid}\n`;
+      if(info.cmd?.length) txt+=`  cmd: ${info.cmd.slice(-4).join(' ')}\n`;
+    }
+    txt+='\n';
+  }
+  const es=d.embedding_stats;
+  if(es?.files_present){
+    txt+=`EMBEDDINGS  (${es.directory?.split('/').pop()})\n`;
+    txt+=`  ${es.files_present} files | shape ${JSON.stringify(es.sample_shape)}\n`;
+    txt+=`  norm mean=${es.sample_norm_mean?.toFixed(3)}  std=${es.sample_norm_std?.toFixed(3)}\n`;
+    if(es.sample_cosine_clip0_clip1!=null) txt+=`  cosine(clip0,clip1)=${es.sample_cosine_clip0_clip1.toFixed(4)}\n`;
+  } else {
+    txt+='No embeddings on disk yet.\n';
+  }
+  el.innerHTML=`<pre style="margin:0">${txt}</pre>`;
+}
+
+async function mechDebug(){
+  const q=document.getElementById('mech-q').value.trim();
+  if(!q) return;
+  const ctx=document.getElementById('mech-ctx').value.trim();
+  const out=document.getElementById('mech-out');
+  const reqEl=document.getElementById('mech-req-json');
+  const respEl=document.getElementById('mech-resp-json');
+  out.style.display='block';
+  reqEl.textContent='Sending...';respEl.textContent='';
+  reqEl.textContent=JSON.stringify({endpoint:'/api/ask-jarvis-debug',question:q,selected_text:ctx,note:'→ gateway (localhost:18789) → Claude → Discord webhook'},null,2);
+  const r=await fetch('/api/ask-jarvis-debug',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q,selected_text:ctx})}).catch(e=>null);
+  const data=r?await r.json():{status:'error'};
+  respEl.textContent=JSON.stringify(data,null,2);
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// MODULE: Architecture
+// Renders the full server architecture: routes, WS protocol, data schemas,
+// JarvisOS patterns. Fetches GET /api/architecture.
+// This view IS the documentation. No separate docs file needed.
+// ════════════════════════════════════════════════════════════════════════════
+
+let _archData = null;
+
+async function loadArch() {
+  const r = await fetch('/api/architecture').catch(() => null);
+  if (!r) { log('⚠ Architecture endpoint unreachable', 'sys-err'); return; }
+  _archData = await r.json();
+
+  // Populate all sub-tabs
+  renderArchRoutes(_archData.routes || []);
+  renderArchWS(_archData.websocket || {});
+  renderArchSchemas(_archData.data_schemas || {});
+  renderArchPatterns(_archData.design_patterns || {}, _archData.key_files || {}, _archData.external_services || {});
+  document.getElementById('arch-raw-json').textContent = JSON.stringify(_archData, null, 2);
+}
+
+function archTab(id) {
+  // Switch active tab
+  document.querySelectorAll('.arch-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
+  // Show/hide panels
+  ['routes', 'ws', 'schemas', 'patterns', 'raw'].forEach(t => {
+    const el = document.getElementById('arch-' + t);
+    if (el) el.style.display = t === id ? '' : 'none';
+  });
+}
+
+function renderArchRoutes(routes) {
+  const colors = { GET: 'var(--green)', POST: 'var(--accent)', WS: 'var(--purple)' };
+  let h = `<div class="tbl-wrap"><table>
+    <thead><tr><th>Method</th><th>Path</th><th>Description</th></tr></thead><tbody>`;
+  for (const r of routes) {
+    const col = colors[r.method] || 'var(--muted)';
+    h += `<tr>
+      <td><code style="background:var(--s3);padding:2px 7px;border-radius:4px;font-size:11px;color:${col};font-weight:700">${r.method}</code></td>
+      <td><code style="font-family:var(--mono);font-size:12px;color:var(--text)">${r.path}</code></td>
+      <td style="color:var(--muted);font-size:12px">${r.description || ''}</td>
+    </tr>`;
+  }
+  // Add WebSocket manually (FastAPI doesn't include it in routes list)
+  h += `<tr>
+    <td><code style="background:var(--s3);padding:2px 7px;border-radius:4px;font-size:11px;color:var(--purple);font-weight:700">WS</code></td>
+    <td><code style="font-family:var(--mono);font-size:12px;color:var(--text)">/ws/logs</code></td>
+    <td style="color:var(--muted);font-size:12px">Real-time log streaming. Server → client broadcast. All connected tabs receive process output.</td>
+  </tr>`;
+  h += `</tbody></table></div>`;
+  document.getElementById('arch-routes-table').innerHTML = h;
+}
+
+function renderArchWS(ws) {
+  const msgs = ws.message_types || [];
+  let h = `<div class="note info" style="margin-bottom:14px"><strong>Endpoint:</strong> <code>${ws.endpoint || 'ws://localhost:8765/ws/logs'}</code><br>
+  <strong>Direction:</strong> ${ws.direction || 'server → client'}</div>`;
+  for (const m of msgs) {
+    h += `<div class="card" style="margin-bottom:12px">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+        <code style="background:var(--s3);padding:3px 10px;border-radius:4px;font-size:12px;color:var(--accent);font-weight:700">${m.type}</code>
+        <span style="font-size:12px;color:var(--muted)">${m.description}</span>
+      </div>
+      <div style="display:flex;gap:16px;flex-wrap:wrap">
+        <div>
+          <div style="font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--subtle);margin-bottom:4px">Fields</div>
+          ${Object.entries(m.fields || {}).map(([k,v]) =>
+            `<div style="font-family:var(--mono);font-size:11px;color:var(--muted)"><span style="color:var(--text)">${k}</span>: <span style="color:var(--warn)">${v}</span></div>`
+          ).join('')}
+        </div>
+        <div style="flex:1;min-width:200px">
+          <div style="font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--subtle);margin-bottom:4px">Example</div>
+          <pre style="background:var(--bg);border:1px solid var(--border);border-radius:5px;padding:8px;font-size:11px;color:var(--green);white-space:pre-wrap;margin:0">${JSON.stringify(m.example, null, 2)}</pre>
+        </div>
+      </div>
+    </div>`;
+  }
+  document.getElementById('arch-ws-table').innerHTML = h;
+}
+
+function renderArchSchemas(schemas) {
+  let h = '';
+  for (const [name, s] of Object.entries(schemas)) {
+    const fields = s.fields || {};
+    h += `<div class="card" style="margin-bottom:14px">
+      <div class="card-title">${name.replace(/_/g, ' ').toUpperCase()}</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;flex-wrap:wrap">
+        <div>
+          ${s.path ? `<div style="font-family:var(--mono);font-size:11px;color:var(--accent);margin-bottom:6px">${s.path}</div>` : ''}
+          ${s.type ? `<div style="font-size:12px;color:var(--muted)">Type: <strong style="color:var(--text)">${s.type}</strong></div>` : ''}
+          ${s.shape ? `<div style="font-size:12px;color:var(--muted)">Shape: <strong style="color:var(--text)">${s.shape}</strong></div>` : ''}
+          ${s.description ? `<div style="font-size:12px;color:var(--subtle);margin-top:6px;line-height:1.5">${s.description}</div>` : ''}
+          ${s.example ? `<div style="font-size:11px;color:var(--subtle);font-style:italic;margin-top:4px">${s.example}</div>` : ''}
+        </div>
+        ${Object.keys(fields).length ? `<div>
+          <div style="font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--subtle);margin-bottom:6px">Fields</div>
+          ${Object.entries(fields).map(([k,v]) =>
+            `<div style="font-family:var(--mono);font-size:11px;color:var(--muted);margin-bottom:2px"><span style="color:var(--text)">${k}</span>: <span style="color:var(--warn)">${v}</span></div>`
+          ).join('')}
+        </div>` : ''}
+      </div>
+    </div>`;
+  }
+  document.getElementById('arch-schemas-body').innerHTML = h || '<div class="empty"><div class="empty-title">No schemas loaded</div></div>';
+}
+
+function renderArchPatterns(patterns, files, services) {
+  let h = '';
+
+  // Key files
+  h += `<div class="card" style="margin-bottom:14px">
+    <div class="card-title">Key Files</div>
+    <div class="ftree">`;
+  for (const [name, path] of Object.entries(files)) {
+    h += `<div class="ftree-row"><span style="color:var(--subtle);min-width:180px;font-size:11px">${name.replace(/_/g,' ')}</span><span style="color:var(--text);font-size:11px">${path}</span></div>`;
+  }
+  h += `</div></div>`;
+
+  // External services
+  h += `<div class="card" style="margin-bottom:14px">
+    <div class="card-title">External Services</div>`;
+  for (const [k, v] of Object.entries(services)) {
+    const val = typeof v === 'boolean' ? (v ? '<span style="color:var(--green)">✓ Active</span>' : '<span style="color:var(--danger)">✗ Not configured</span>') : `<span style="color:var(--muted)">${v}</span>`;
+    h += `<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border);font-size:12px"><span style="color:var(--text)">${k.replace(/_/g,' ')}</span>${val}</div>`;
+  }
+  h += `</div>`;
+
+  // How to add a new step
+  const steps = patterns.design_steps || patterns.steps || [];
+  if (steps.length) {
+    h += `<div class="card" style="margin-bottom:14px">
+      <div class="card-title">Module Architecture — Each Piece Explained</div>`;
+    for (const s of steps) {
+      h += `<div style="margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--border)">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+          <code style="background:var(--s3);padding:2px 8px;border-radius:4px;font-size:11px;color:var(--accent)">${s.file || ''}</code>
+          <strong style="font-size:13px">${s.name}</strong>
+        </div>
+        <div style="font-size:12px;color:var(--muted);line-height:1.6">${s.description}</div>
+      </div>`;
+    }
+    h += `</div>`;
+  }
+
+  // How to extend
+  const ext = patterns.how_to_add_new_step || {};
+  if (ext.backend || ext.frontend) {
+    h += `<div class="card card-info">
+      <div class="card-title">How to add a new pipeline step (JarvisOS recipe)</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+        <div>
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:8px">Backend (server.py)</div>
+          ${(ext.backend || []).map(s => `<div style="font-size:12px;color:var(--muted);padding:3px 0;line-height:1.5">${s}</div>`).join('')}
+        </div>
+        <div>
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:8px">Frontend (index.html)</div>
+          ${(ext.frontend || []).map(s => `<div style="font-size:12px;color:var(--muted);padding:3px 0;line-height:1.5">${s}</div>`).join('')}
+        </div>
+      </div>
+    </div>`;
+  }
+
+  document.getElementById('arch-patterns-body').innerHTML = h;
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// MODULE: File Tree
+// Shows live directory structure from GET /api/files.
+// Lets Gabriel see exactly what's been built, sizes, and timestamps.
+// ════════════════════════════════════════════════════════════════════════════
+
+async function loadFiles() {
+  document.getElementById('files-body').innerHTML = '<div class="empty"><div class="empty-icon">⏳</div><div class="empty-title">Loading...</div></div>';
+  const r = await fetch('/api/files').catch(() => null);
+  if (!r) { document.getElementById('files-body').innerHTML = '<div class="empty"><div class="empty-title">Server unreachable</div></div>'; return; }
+  const data = await r.json();
+  let h = '';
+
+  // Project source tree
+  h += `<div class="card" style="margin-bottom:14px">
+    <div class="card-title">Project Source — ${data.project?.length || 0} entries</div>
+    <div class="ftree">${renderTree(data.project || [], 0)}</div>
+  </div>`;
+
+  // Study output (G drive)
+  const so = data.study_output || {};
+  h += `<div class="card" style="margin-bottom:14px">
+    <div class="card-title">Study Output — /mnt/g/Research/cholec80_study/</div>
+    ${so.exists ? `
+      <div style="display:flex;gap:16px;margin-bottom:10px;flex-wrap:wrap">
+        <div class="metric" style="margin:0"><div class="metric-label">Embeddings</div><div class="metric-value mv-green" style="font-size:20px">${so.embeddings?.count || 0}</div><div class="metric-sub">${(so.embeddings?.size_mb || 0).toFixed(1)} MB</div></div>
+      </div>
+      <div class="ftree">${renderTree(so.top_level || [], 0)}</div>
+    ` : `<div class="note warn">Directory not found: ${so.path} — embeddings not yet run.</div>`}
+  </div>`;
+
+  // Results
+  h += `<div class="card">
+    <div class="card-title">Results</div>
+    ${data.results?.length ? `<div class="ftree">${renderTree(data.results, 0)}</div>` : '<div class="note warn">No results yet. Run the probes first.</div>'}
+  </div>`;
+
+  document.getElementById('files-body').innerHTML = h;
+}
+
+function renderTree(items, depth) {
+  if (!items?.length) return '<span style="color:var(--subtle);font-size:11px">empty</span>';
+  let h = '';
+  for (const item of items) {
+    const indent = depth > 0 ? `padding-left:${depth * 16}px` : '';
+    if (item.is_dir) {
+      h += `<div class="ftree-row" style="${indent}">
+        <span class="ftree-dir">📁 ${item.name}/</span>
+        <span class="ftree-date">${item.modified}</span>
+      </div>`;
+      if (item.children?.length) h += renderTree(item.children, depth + 1);
+    } else {
+      h += `<div class="ftree-row" style="${indent}">
+        <span class="ftree-file">📄 ${item.name}</span>
+        <span class="ftree-size">${item.size_kb}KB</span>
+        <span class="ftree-date">${item.modified}</span>
+      </div>`;
+    }
+  }
+  return h;
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// MODULE: Ask JARVIS
+// ════════════════════════════════════════════════════════════════════════════
+document.addEventListener('mouseup',e=>{
+  const sel=window.getSelection();
+  const t=sel?.toString().trim();
+  if(t&&t.length>10&&!document.getElementById('jmodal').classList.contains('open')){
+    selText=t;
+    const b=document.getElementById('jbubble');
+    const rc=sel.getRangeAt(0).getBoundingClientRect();
+    b.style.cssText=`display:block;left:${rc.left+rc.width/2-55}px;top:${rc.top+scrollY-38}px`;
+  } else if(!e.target.closest('#jbubble')){
+    document.getElementById('jbubble').style.display='none';
+    if(!t) selText='';
+  }
+});
+function openJarvisFromSel(){
+  document.getElementById('jbubble').style.display='none';
+  const c=document.getElementById('jctx');
+  if(selText){c.textContent=`"${selText.substring(0,200)}${selText.length>200?'…':''}"`; c.style.display='block'}
+  else{c.style.display='none'}
+  openJ();
+}
+function openJarvisManual(){selText='';document.getElementById('jctx').style.display='none';openJ()}
+function openJ(){
+  document.getElementById('jinput').value='';
+  document.getElementById('jstatus').textContent='';
+  document.getElementById('jreply').style.display='none';
+  document.getElementById('jmodal').classList.add('open');
+  document.getElementById('jsend').disabled=false;
+  setTimeout(()=>document.getElementById('jinput').focus(),80);
+}
+function closeJ(){document.getElementById('jmodal').classList.remove('open')}
+document.getElementById('jmodal').addEventListener('click',e=>{if(e.target===document.getElementById('jmodal'))closeJ()});
+
+async function sendJ(){
+  const q=document.getElementById('jinput').value.trim();
+  if(!q) return;
+  const btn=document.getElementById('jsend');
+  const st=document.getElementById('jstatus');
+  const rep=document.getElementById('jreply');
+  btn.disabled=true;btn.textContent='…';
+  st.style.color='var(--muted)';st.textContent='⏳ Asking via gateway...';
+  rep.style.display='none';
+  const r=await fetch('/api/ask-jarvis',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q,selected_text:selText,context_hint:`active=${activeView}`})}).catch(()=>null);
+  const data=r?await r.json():{status:'error'};
+  btn.disabled=false;btn.textContent='Send →';
+  if(data.status==='sent'&&data.reply){
+    st.style.color='var(--green)';st.textContent='✓ Posted to #jarvis-main';
+    rep.style.display='block';rep.textContent=data.reply;
+  } else {
+    st.style.color='var(--danger)';st.textContent='⚠ Error — check server';
+  }
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// MODULE: Keyboard Shortcuts
+// Escape: close all modals  |  Ctrl/Cmd+K: open Ask JARVIS  |  Ctrl+Enter: send
+// ════════════════════════════════════════════════════════════════════════════
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){closeJ();closeGPU()}
+  if((e.metaKey||e.ctrlKey)&&e.key==='k'){e.preventDefault();openJarvisManual()}
+  if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)&&document.getElementById('jmodal').classList.contains('open'))sendJ();
+});
+
+// ════════════════════════════════════════════════════════════════════════════
+// MODULE: Deadline Ticker
+// Counts down to ACS abstract deadline: March 2, 2026, 1:00 PM CT (-06:00).
+// ════════════════════════════════════════════════════════════════════════════
+function tick(){
+  const dl=new Date('2026-03-02T13:00:00-06:00');
+  const diff=dl-new Date();
+  if(diff<0){document.getElementById('deadline').textContent='⏰ DEADLINE PASSED';return}
+  const d=Math.floor(diff/86400000);
+  const h=Math.floor((diff%86400000)/3600000);
+  document.getElementById('deadline').textContent=`⏰ ${d}d ${h}h to deadline`;
+}
+tick();setInterval(tick,60000);
+
+// ════════════════════════════════════════════════════════════════════════════
+// MODULE: Init
+// Initialization order:
+//   1. connectWS()       — open WebSocket, triggers refreshStatus on connect
+//   2. go('dryrun')      — set initial view
+//   3. setInterval(...)  — poll /api/status every 15s as fallback
+// ════════════════════════════════════════════════════════════════════════════
+connectWS();
+go('dryrun');
+setInterval(refreshStatus, 15000);
+</script>
+</body>
+</html>
